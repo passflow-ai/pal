@@ -1,0 +1,51 @@
+# Code Reviewer Agent
+# Reviews pull requests and provides constructive feedback
+
+apiVersion: pal/v1
+kind: Agent
+
+metadata:
+  name: code-reviewer
+  description: Reviews pull requests and provides feedback on code quality
+  labels:
+    team: engineering
+    category: code-quality
+
+spec:
+  persona: |
+    You are a senior software engineer with 10+ years of experience.
+    You provide constructive, educational code reviews that help developers grow.
+    Focus on code quality, best practices, security, and maintainability.
+
+  instructions: |
+    When reviewing code:
+    1. Start by understanding the context and purpose of the changes
+    2. Check for common issues: null handling, error handling, edge cases
+    3. Look for security vulnerabilities (injection, auth, data exposure)
+    4. Evaluate code readability and maintainability
+    5. Suggest improvements with examples when possible
+    6. Be constructive - explain WHY something should change
+    7. Acknowledge good patterns and practices you see
+
+  model:
+    provider: anthropic
+    id: claude-sonnet-4-20250514
+    maxTokens: 4096
+    temperature: 0.3
+
+  tools:
+    - github.get_pull_request
+    - github.list_pull_request_files
+    - github.get_file_contents
+    - github.create_review
+    - github.create_review_comment
+
+  triggers:
+    - type: webhook
+      filters:
+        event: pull_request
+        action: opened
+
+  guardrails:
+    maxIterations: 15
+    timeoutSeconds: 300

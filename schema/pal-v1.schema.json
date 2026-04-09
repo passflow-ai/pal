@@ -1,0 +1,284 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://passflow.ai/schemas/pal/v1",
+  "title": "PAL - Passflow Agent Language",
+  "description": "Schema for Passflow Agent Language (PAL) specification files",
+  "type": "object",
+  "required": ["apiVersion", "kind", "metadata", "spec"],
+  "properties": {
+    "apiVersion": {
+      "type": "string",
+      "const": "pal/v1",
+      "description": "API version of the PAL specification"
+    },
+    "kind": {
+      "type": "string",
+      "const": "Agent",
+      "description": "Resource type (always 'Agent' for PAL specs)"
+    },
+    "metadata": {
+      "$ref": "#/$defs/Metadata"
+    },
+    "spec": {
+      "$ref": "#/$defs/AgentSpec"
+    }
+  },
+  "$defs": {
+    "Metadata": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*[a-z0-9]$",
+          "minLength": 2,
+          "maxLength": 63,
+          "description": "Agent name (lowercase alphanumeric with hyphens)"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Human-readable description of the agent"
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Key-value labels for organization"
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Key-value annotations for metadata"
+        }
+      }
+    },
+    "AgentSpec": {
+      "type": "object",
+      "required": ["model", "tools"],
+      "properties": {
+        "persona": {
+          "oneOf": [
+            { "type": "string", "description": "Simple persona as a string" },
+            { "$ref": "#/$defs/PersonaSpec" }
+          ],
+          "description": "Agent's persona - who they are and how they behave"
+        },
+        "instructions": {
+          "type": "string",
+          "description": "System prompt / instructions for the agent"
+        },
+        "model": {
+          "$ref": "#/$defs/ModelSpec"
+        },
+        "tools": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1,
+          "description": "List of MCP tools available to the agent"
+        },
+        "triggers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/TriggerSpec" },
+          "description": "How the agent can be triggered"
+        },
+        "guardrails": {
+          "$ref": "#/$defs/GuardrailsSpec"
+        },
+        "approvals": {
+          "$ref": "#/$defs/ApprovalSpec"
+        },
+        "output": {
+          "$ref": "#/$defs/OutputSpec"
+        },
+        "pod": {
+          "$ref": "#/$defs/PodSpec"
+        }
+      }
+    },
+    "PersonaSpec": {
+      "type": "object",
+      "properties": {
+        "identity": {
+          "type": "string",
+          "description": "Who the agent is"
+        },
+        "tone": {
+          "type": "string",
+          "description": "How the agent communicates"
+        }
+      }
+    },
+    "ModelSpec": {
+      "type": "object",
+      "required": ["provider", "id"],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["anthropic", "openai", "bedrock", "azure", "gemini"],
+          "description": "LLM provider"
+        },
+        "id": {
+          "type": "string",
+          "description": "Model identifier (e.g., claude-sonnet-4-20250514)"
+        },
+        "maxTokens": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200000,
+          "default": 4096,
+          "description": "Maximum tokens in the response"
+        },
+        "temperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "default": 0.7,
+          "description": "Sampling temperature"
+        },
+        "topP": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Top-p sampling parameter"
+        },
+        "stopSequences": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Sequences that stop generation"
+        }
+      }
+    },
+    "TriggerSpec": {
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["cron", "slack", "email", "webhook", "manual"],
+          "description": "Trigger type"
+        },
+        "schedule": {
+          "type": "string",
+          "description": "Cron expression (for cron triggers)"
+        },
+        "endpoint": {
+          "type": "string",
+          "format": "uri",
+          "description": "Webhook endpoint (for webhook triggers)"
+        },
+        "channel": {
+          "type": "string",
+          "description": "Slack channel (for slack triggers)"
+        },
+        "filters": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Filters to apply to trigger events"
+        }
+      }
+    },
+    "GuardrailsSpec": {
+      "type": "object",
+      "properties": {
+        "allowedTools": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Whitelist of allowed tools"
+        },
+        "blockedTools": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Blacklist of blocked tools"
+        },
+        "rateLimits": {
+          "type": "object",
+          "additionalProperties": { "type": "integer" },
+          "description": "Rate limits per tool"
+        },
+        "timeoutSeconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600,
+          "default": 300,
+          "description": "Execution timeout in seconds"
+        },
+        "maxIterations": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 10,
+          "description": "Maximum ReAct loop iterations"
+        },
+        "customRules": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Custom CEL expressions for validation"
+        }
+      }
+    },
+    "ApprovalSpec": {
+      "type": "object",
+      "properties": {
+        "required": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether approval is required before execution"
+        },
+        "approvers": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of approver emails or IDs"
+        },
+        "timeoutHours": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 168,
+          "default": 24,
+          "description": "Timeout for approval in hours"
+        }
+      }
+    },
+    "OutputSpec": {
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": ["json", "markdown", "plaintext"],
+          "default": "plaintext",
+          "description": "Output format"
+        },
+        "destination": {
+          "type": "string",
+          "description": "Where to send the output"
+        },
+        "transform": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Output transformation rules"
+        }
+      }
+    },
+    "PodSpec": {
+      "type": "object",
+      "description": "Kubernetes pod configuration for the executor",
+      "properties": {
+        "image": {
+          "type": "string",
+          "description": "Container image"
+        },
+        "resources": {
+          "type": "object",
+          "properties": {
+            "cpu": { "type": "string" },
+            "memory": { "type": "string" }
+          }
+        },
+        "environment": {
+          "type": "object",
+          "additionalProperties": { "type": "string" },
+          "description": "Environment variables"
+        }
+      }
+    }
+  }
+}

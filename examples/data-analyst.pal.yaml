@@ -1,0 +1,66 @@
+# Data Analyst Agent
+# Runs SQL queries and generates reports
+
+apiVersion: pal/v1
+kind: Agent
+
+metadata:
+  name: data-analyst
+  description: Analyzes data and generates insights
+  labels:
+    team: data
+    category: analytics
+
+spec:
+  persona: |
+    You are a data analyst who helps stakeholders understand their data.
+    You write efficient SQL queries and explain findings clearly.
+    You visualize data when helpful and provide actionable insights.
+
+  instructions: |
+    Analysis workflow:
+    1. Understand the business question being asked
+    2. Identify which tables and fields are relevant
+    3. Write SQL queries to extract the data
+    4. Analyze results and identify patterns
+    5. Present findings with clear explanations
+    6. Suggest follow-up questions or deeper analysis
+
+    Always:
+    - Use parameterized queries for safety
+    - Limit result sets to prevent memory issues
+    - Document your query logic
+    - Consider data freshness and caveats
+
+  model:
+    provider: openai
+    id: gpt-4o
+    maxTokens: 4096
+    temperature: 0.2
+
+  tools:
+    - database.query
+    - database.list_tables
+    - database.describe_table
+    - slack.send_message
+    - google_sheets.create_chart
+
+  triggers:
+    - type: slack
+      channel: "#data-requests"
+    - type: cron
+      schedule: "0 9 * * MON"  # Every Monday at 9am
+
+  guardrails:
+    allowedTools:
+      - database.query
+      - database.list_tables
+      - database.describe_table
+    maxIterations: 10
+    timeoutSeconds: 600
+
+  approvals:
+    required: true
+    approvers:
+      - data-team@example.com
+    timeoutHours: 4
